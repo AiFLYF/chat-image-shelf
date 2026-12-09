@@ -9,6 +9,10 @@
 
 Chrome / Edge 的 Manifest V3 扩展。在当前会话旁打开侧栏，收集 ChatGPT 与 Gemini 的生成图片，预览原图、逐张下载或批量导出 ZIP。
 
+<p align="center">
+  <img src="docs/images/panel.png" width="420" alt="图拾侧栏：收集任务指标与会话图库（演示数据）">
+</p>
+
 **发布阶段：公开测试版。** 自动化测试覆盖图库与打包等关键流程。ChatGPT 和 Gemini 的登录态兼容性随站点更新而变化，仍需按发布检查单实测。
 
 ## 功能
@@ -61,6 +65,7 @@ npm ci
 npm run lint
 npx playwright-core install chromium   # 仅布局测试需要
 npm run layout
+node scripts/screenshot.cjs            # 重新生成产品截图（使用本机 Chrome/Edge）
 ```
 
 安装包生成在 `dist/`。GitHub Actions 在 push 和 pull request 时运行 lint、单元测试、打包，并在独立 job 中运行布局测试。

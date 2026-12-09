@@ -9,6 +9,10 @@
 
 A Manifest V3 extension for desktop Chrome and Edge. Open the sidebar alongside a ChatGPT or Gemini conversation to collect generated originals, preview them, and download individual images or a ZIP archive.
 
+<p align="center">
+  <img src="docs/images/panel-en.png" width="420" alt="ChatImageShelf sidebar: collection metrics and conversation gallery (demo data)">
+</p>
+
 **Release status: public beta.** Automated tests cover core gallery, download and packaging workflows. Site layouts change, so test both services with signed-in browser sessions before a stable release.
 
 ## Features
@@ -61,6 +65,7 @@ npm ci
 npm run lint
 npx playwright-core install chromium   # only needed for the layout test
 npm run layout
+node scripts/screenshot.cjs            # regenerate product screenshots (uses local Chrome/Edge)
 ```
 
 The browser ZIP is written to `dist/`. On pushes and pull requests GitHub Actions runs lint, unit tests, and packaging, plus the layout test in a separate job.
