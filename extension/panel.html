@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>图拾 · ChatImageShelf</title>
+  <link rel="stylesheet" href="panel.css">
+</head>
+<body>
+<main class="workspace">
+  <header class="masthead">
+    <div class="brand">
+      <img id="brand-icon" src="icons/icon48.png" alt="" width="42" height="42">
+      <div class="brand-copy">
+        <h1><span lang="zh-CN">图拾</span> · <span lang="en">ChatImageShelf</span></h1>
+        <p id="source" data-l10n-text="当前会话">当前会话</p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <label for="language" data-l10n-text="语言">语言</label>
+      <select id="language">
+        <option value="auto" data-l10n-text="跟随浏览器">跟随浏览器</option>
+        <option value="zh-CN" lang="zh-CN">中文</option>
+        <option value="en" lang="en">English</option>
+      </select>
+      <button id="clear" class="subtle clear" type="button" data-l10n-text="清理">清理</button>
+    </div>
+  </header>
+
+  <section class="task" aria-label="收集任务" data-l10n-aria="收集任务">
+    <div class="status-line"><span class="signal" aria-hidden="true"></span><p id="status" role="status" data-l10n-text="正在载入…">正在载入…</p></div>
+    <dl class="metrics">
+      <div><dt data-l10n-text="原图数量">原图数量</dt><dd id="images">0</dd></div>
+      <div><dt data-l10n-text="已去重">已去重</dt><dd id="duplicates">0</dd></div>
+      <div><dt data-l10n-text="失败">失败</dt><dd id="failures">0</dd></div>
+      <div><dt data-l10n-text="容量">容量</dt><dd id="size">0 MiB</dd></div>
+    </dl>
+    <div class="actions">
+      <button id="start" class="primary" type="button" data-l10n-text="开始收集">开始收集</button>
+      <button id="manual" class="secondary" type="button" hidden data-l10n-text="点图收集">点图收集</button>
+      <button id="pause" class="secondary" type="button" data-l10n-text="暂停并保留">暂停并保留</button>
+      <button id="retry" class="secondary" type="button" hidden data-l10n-text="重试失败项">重试失败项</button>
+    </div>
+  </section>
+
+  <details id="details" hidden>
+    <summary data-l10n-text="失败详情">失败详情</summary>
+    <ul id="errors"></ul>
+  </details>
+
+  <section class="collection" aria-labelledby="collection-title">
+    <header class="collection-header">
+      <div><h2 id="collection-title" data-l10n-text="会话图库">会话图库</h2><p id="gallery-count" data-l10n-text="已保存的原图">已保存的原图</p></div>
+      <button id="export" class="secondary" type="button" data-l10n-text="导出 ZIP">导出 ZIP</button>
+    </header>
+    <div id="empty" class="empty"><p data-l10n-text="图库还是空的">图库还是空的</p><span data-l10n-text="收集完成的图片会出现在这里，可逐张下载。">收集完成的图片会出现在这里，可逐张下载。</span></div>
+    <div id="gallery" class="gallery"></div>
+    <nav id="pagination" aria-label="图库分页" data-l10n-aria="图库分页" hidden>
+      <button id="previous" class="subtle" type="button" data-l10n-text="上一页">上一页</button>
+      <span id="page-label"></span>
+      <button id="next" class="subtle" type="button" data-l10n-text="下一页">下一页</button>
+    </nav>
+    <p id="notice" class="notice" role="status"></p>
+  </section>
+</main>
+<dialog id="confirm-clear" aria-labelledby="clear-title">
+  <form method="dialog">
+    <h2 id="clear-title" data-l10n-text="清理当前会话？">清理当前会话？</h2>
+    <p id="clear-description"></p>
+    <div class="dialog-actions">
+      <button class="secondary" value="keep" autofocus data-l10n-text="返回">返回</button>
+      <button class="danger" value="discard" data-l10n-text="确认清理">确认清理</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="preview" aria-labelledby="preview-title">
+  <header class="collection-header">
+    <h2 id="preview-title" data-l10n-text="原图预览">原图预览</h2>
+    <form method="dialog"><button class="subtle" autofocus data-l10n-text="关闭">关闭</button></form>
+  </header>
+  <img id="preview-image" alt="原图" data-l10n-alt="原图">
+  <p id="preview-info"></p>
+  <button id="preview-download" class="primary" type="button" data-l10n-text="下载原图">下载原图</button>
+</dialog>
+<script src="i18n.js"></script>
+<script src="format.js"></script>
+<script src="database.js"></script>
+<script src="gallery.js"></script>
+<script src="downloads.js"></script>
+<script src="panel.js"></script>
+</body>
+</html>

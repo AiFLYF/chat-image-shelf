@@ -1,0 +1,67 @@
+# ChatImageShelf
+
+[中文文档](README.md)
+
+A Manifest V3 extension for desktop Chrome and Edge. Open the sidebar alongside a ChatGPT or Gemini conversation to collect generated originals, preview them, and download individual images or a ZIP archive.
+
+**Release status: public beta.** Automated tests cover core gallery, download and packaging workflows. Site layouts change, so test both services with signed-in browser sessions before a stable release.
+
+## Features
+
+- Scan the current conversation and the history loaded while scrolling. ChatGPT also supports selecting an image manually.
+- Keep a checkpoint for each saved image, pause collection, retry failed items, or stop and clear the current conversation’s cache.
+- Preview images in the gallery and see their resolution, format, and size. Older cached images gain resolution information as they are viewed.
+- Deduplicate byte-identical images within each conversation using SHA-256.
+- Download individual originals or build ZIP archives in a worker. Archive parts are bounded to 512 MiB of image data or 10,000 images, with a 64 MiB limit per image.
+
+## Install and use
+
+Use a recent desktop Chrome or Edge. The declared minimum Chromium version is 120.
+
+1. Extract the source repository or the browser installation ZIP.
+2. Open `chrome://extensions` or `edge://extensions` and enable Developer mode.
+3. Select **Load unpacked**. Choose `extension/` from the repository, or the installation folder containing `manifest.json`.
+4. Open a specific ChatGPT or Gemini conversation. Click the extension icon, then **Start collecting** in the sidebar.
+5. Download images individually, or choose **Export ZIP** after a scan finishes or is paused.
+
+English browser locales start in English. Other locales fall back to Simplified Chinese. Choose **Browser default**, **中文**, or **English** at the top of the sidebar. The selected preference is remembered in your browser profile.
+
+For upgrades, replace the contents of the original extension folder and click **Reload** to preserve the extension identity and its cache. See the [usage guide](docs/USAGE.en.md).
+
+## Privacy and permissions
+
+Images, conversation identifiers, and task records are stored in the browser’s local extension database. The extension has no telemetry, upload service, or remote code dependency. Originals are requested from the signed-in site.
+
+| Permission | Purpose |
+| --- | --- |
+| `sidePanel` | Display the workspace next to the conversation |
+| `scripting` | Run the site adapter when collection starts |
+| `downloads` | Save original images and ZIP files |
+| `unlimitedStorage` | Cache originals and checkpoints for larger collections |
+| ChatGPT and Gemini host access | Identify the conversation and use the site’s save flow |
+
+## Develop, test, and package
+
+Requirements: Node.js 22 and Python 3. There are no third-party dependencies.
+
+```bash
+node --test tests/*.test.cjs
+python3 scripts/package.py   # On Windows use python or py -3
+```
+
+The browser ZIP is written to `dist/`. GitHub Actions runs the same commands on pushes and pull requests.
+
+| Path | Contents |
+| --- | --- |
+| `extension/` | Unpacked browser extension and localized assets |
+| `tests/` | Automated regression tests |
+| `scripts/package.py` | Validation and browser ZIP build |
+| `docs/` | Usage guides and release checklists |
+
+## Known limits and issues
+
+Automatic collection targets generated images. It excludes shared conversation pages, user-uploaded attachments, and history that the site has not loaded. If ChatGPT returns zero images, try **Pick image**. When filing an issue, include browser and extension versions, site, sidebar status, and reproduction steps, with private conversation information removed.
+
+## License
+
+This project is licensed under the [MIT License](LICENSE). The extension has not been distributed through browser stores.

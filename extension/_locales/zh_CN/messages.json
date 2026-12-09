@@ -1,0 +1,11 @@
+{
+  "extensionName": {
+    "message": "图拾 · ChatImageShelf"
+  },
+  "extensionDescription": {
+    "message": "收集 ChatGPT 和 Gemini 会话的生成原图，支持断点恢复、单张下载和 ZIP 导出。"
+  },
+  "actionTitle": {
+    "message": "打开图拾 · ChatImageShelf"
+  }
+}

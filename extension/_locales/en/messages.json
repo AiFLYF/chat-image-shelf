@@ -1,0 +1,11 @@
+{
+  "extensionName": {
+    "message": "图拾 · ChatImageShelf"
+  },
+  "extensionDescription": {
+    "message": "Collect original generated images from ChatGPT and Gemini, resume interrupted jobs, and download images or ZIP archives."
+  },
+  "actionTitle": {
+    "message": "Open 图拾 · ChatImageShelf"
+  }
+}
