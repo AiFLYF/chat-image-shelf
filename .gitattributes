@@ -1,0 +1,8 @@
+# Normalize text files to LF in the repository and the working tree,
+# so Windows checkouts do not introduce CRLF churn.
+* text=auto eol=lf
+
+# Binary assets must never be normalized or diffed as text.
+*.png binary
+*.ico binary
+*.zip binary
