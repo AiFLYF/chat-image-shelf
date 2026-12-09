@@ -18,6 +18,7 @@
 - 采用 MIT 许可证；初始化 git 仓库并关联远程（尚未推送）。
 - 移除未被引用的 `image-shelf.ico`。
 - 新增 ESLint 静态检查（no-undef / no-shadow / no-use-before-define 等）与 CI 布局测试 job；开发依赖经 npm 管理，扩展运行时仍零依赖。
+- 将 GitHub Actions 固定到提交 SHA；新增 `.gitattributes` 统一 LF 行尾。
 
 ## 1.3.1
 

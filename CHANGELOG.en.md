@@ -18,6 +18,7 @@
 - Adopted the MIT license; initialized the git repository and configured the remote (not pushed yet).
 - Removed the unreferenced `image-shelf.ico`.
 - Added ESLint static checks (no-undef / no-shadow / no-use-before-define, etc.) and a CI layout-test job; dev dependencies are managed via npm while the extension runtime stays dependency-free.
+- Pinned GitHub Actions to commit SHAs; added `.gitattributes` to normalize line endings to LF.
 
 ## 1.3.1
 
