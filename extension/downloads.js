@@ -1,3 +1,4 @@
+/* exported submitDownload */
 const pendingDownloadUrls = new Map();
 
 function releaseDownloadUrl(id) {

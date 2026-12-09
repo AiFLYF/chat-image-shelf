@@ -11,7 +11,7 @@
     busy = true;
     const token = await new Promise(resolve => {
       let deadline;
-      function receive(event) {
+      function waitStart(event) {
         const msg = event.data;
         if (event.source !== window || event.origin !== origin ||
             msg?.tag !== tag || msg.type !== 'start') return;
@@ -20,9 +20,9 @@
       }
       function cleanup() {
         clearTimeout(deadline);
-        removeEventListener('message', receive);
+        removeEventListener('message', waitStart);
       }
-      addEventListener('message', receive);
+      addEventListener('message', waitStart);
       deadline = setTimeout(() => { cleanup(); resolve(null); }, 5000);
       window.postMessage({ tag, type: 'ready' }, origin);
     });

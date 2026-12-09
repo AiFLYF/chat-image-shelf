@@ -42,14 +42,23 @@ Chrome / Edge 的 Manifest V3 扩展。在当前会话旁打开侧栏，收集 C
 
 ## 开发、测试与打包
 
-打包环境需要 Node.js 22 和 Python 3。两步均使用自带模块，无需安装第三方依赖。
+运行扩展、单元测试与打包只需 Node.js 22 和 Python 3，均使用自带模块，无需第三方依赖。
 
 ```bash
-node --test tests/*.test.cjs
+node --test "tests/*.test.cjs"
 python3 scripts/package.py   # Windows 下可用 python 或 py -3
 ```
 
-安装包生成在 `dist/`。GitHub Actions 在 push 和 pull request 时运行相同的测试与打包命令。
+可选的 ESLint 静态检查与真实 Chromium 布局测试通过 npm 开发依赖提供（不影响扩展运行时）：
+
+```bash
+npm ci
+npm run lint
+npx playwright-core install chromium   # 仅布局测试需要
+npm run layout
+```
+
+安装包生成在 `dist/`。GitHub Actions 在 push 和 pull request 时运行 lint、单元测试、打包，并在独立 job 中运行布局测试。
 
 | 路径 | 内容 |
 | --- | --- |

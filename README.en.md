@@ -42,14 +42,23 @@ Images, conversation identifiers, and task records are stored in the browser’s
 
 ## Develop, test, and package
 
-Requirements: Node.js 22 and Python 3. There are no third-party dependencies.
+Running the extension, the unit tests, and packaging requires only Node.js 22 and Python 3, using built-in modules with no third-party dependencies.
 
 ```bash
-node --test tests/*.test.cjs
+node --test "tests/*.test.cjs"
 python3 scripts/package.py   # On Windows use python or py -3
 ```
 
-The browser ZIP is written to `dist/`. GitHub Actions runs the same commands on pushes and pull requests.
+Optional ESLint checks and a real-Chromium layout test are provided through npm dev dependencies (they do not affect the extension runtime):
+
+```bash
+npm ci
+npm run lint
+npx playwright-core install chromium   # only needed for the layout test
+npm run layout
+```
+
+The browser ZIP is written to `dist/`. On pushes and pull requests GitHub Actions runs lint, unit tests, and packaging, plus the layout test in a separate job.
 
 | Path | Contents |
 | --- | --- |

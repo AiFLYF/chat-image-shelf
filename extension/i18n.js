@@ -1,3 +1,4 @@
+/* exported ui */
 const localePreferenceKey = 'chat-image-shelf-language';
 const supportedLocales = ['zh-CN', 'en'];
 

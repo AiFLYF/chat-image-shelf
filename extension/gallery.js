@@ -1,3 +1,4 @@
+/* exported ImageGallery */
 class ImageGallery {
   constructor(elements, { read, download, size, saveDimensions }) {
     this.elements = elements;

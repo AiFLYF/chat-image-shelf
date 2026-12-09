@@ -1,3 +1,4 @@
+/* exported listRecords, saveFailure, saveImage, readImage, saveImageDimensions, clearArchive */
 const opened = new Promise((resolve, reject) => {
   const request = indexedDB.open('conversation-image-archive', 1);
   request.onupgradeneeded = () => {

@@ -23,9 +23,9 @@ function setup(browserLocale, storage = new Map()) {
   }
   const picker = element();
   const title = element({ 'data-l10n-text': '会话图库' });
-  const root = { lang: 'zh-CN' };
+  const htmlRoot = { lang: 'zh-CN' };
   const context = vm.createContext({
-    document: { documentElement: root, getElementById: () => picker, querySelectorAll: () => elements },
+    document: { documentElement: htmlRoot, getElementById: () => picker, querySelectorAll: () => elements },
     chrome: { i18n: { getUILanguage: () => browserLocale } },
     localStorage: {
       getItem: name => storage.get(name) ?? null,
@@ -34,7 +34,7 @@ function setup(browserLocale, storage = new Map()) {
     window: { addEventListener: (name, callback) => { events[name] = callback; } }
   });
   vm.runInContext(source, context);
-  return { element, picker, title, root, context, events };
+  return { element, picker, title, root: htmlRoot, context, events };
 }
 
 test('selects English browser variants and falls back to Simplified Chinese', () => {

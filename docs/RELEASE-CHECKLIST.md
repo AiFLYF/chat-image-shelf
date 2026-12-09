@@ -4,7 +4,8 @@
 
 ## 自动化验证
 
-- [ ] 运行 `node --test tests/*.test.cjs`。
+- [ ] 运行 `npm ci && npm run lint`（可选开发依赖）。
+- [ ] 运行 `node --test "tests/*.test.cjs"` 或 `npm test`。
 - [ ] 运行 `python3 scripts/package.py`（Windows 下可用 `python` 或 `py -3`），解压安装包并检查 `manifest.json` 位于解压目录根部。
 - [ ] 仓库版本、扩展清单版本和 GitHub Release 标签一致。
 - [ ] 检查公开内容，排除私人会话、下载的原图、浏览器配置和本地凭据。
@@ -31,6 +32,6 @@
 
 ## 可选侧栏布局验证
 
-安装 Playwright 测试依赖及 Chromium 后，运行 `node tests/sidebar-layout.browser.cjs`。测试在真实 Chromium 中渲染侧栏，模拟扩展 API，检查中英文和浅深色下的窄面板布局，不需要登录账号。可通过 `CHAT_IMAGE_TEST_CHROMIUM` 指定已有 Chromium 可执行文件。
+运行 `npm ci` 安装开发依赖，再执行 `npx playwright-core install chromium` 下载浏览器，然后运行 `npm run layout`（即 `node tests/sidebar-layout.browser.cjs`）。测试在真实 Chromium 中渲染侧栏，模拟扩展 API，检查中英文和浅深色下的窄面板布局，不需要登录账号。可通过 `CHAT_IMAGE_TEST_CHROMIUM` 指定已有 Chromium 可执行文件。CI 在独立 job 中自动执行该测试。
 
 扩展管理页的 Service Worker 可能在空闲后显示「无效」或 inactive。请用工具栏按钮能否打开侧栏和扩展管理页是否报告注册错误来判断故障。

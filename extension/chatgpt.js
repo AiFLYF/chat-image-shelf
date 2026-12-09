@@ -554,7 +554,7 @@
       if (seen.has(imageKey)) continue;
 
       await task.process(imageKey, async () => {
-        let img = null;
+        let img;
         const thumbs = thumbnails(gallery);
 
         if (thumbs.length) {
@@ -679,14 +679,15 @@
   function pickImage() {
     check();
     return new Promise(resolve => {
-      const finish = img => {
+      let timeout;
+      function finish(img) {
         clearTimeout(timeout);
         document.removeEventListener('click', pick, true);
         task.signal.removeEventListener('abort', cancel);
         resolve(img);
-      };
-      const cancel = () => finish(null);
-      const timeout = setTimeout(cancel, 45000);
+      }
+      function cancel() { finish(null); }
+      timeout = setTimeout(cancel, 45000);
       function pick(event) {
         if (!event.isTrusted) return;
         const element = event.target;

@@ -4,7 +4,8 @@
 
 ## Automated checks
 
-- [ ] Run `node --test tests/*.test.cjs`.
+- [ ] Run `npm ci && npm run lint` (optional dev dependencies).
+- [ ] Run `node --test "tests/*.test.cjs"` or `npm test`.
 - [ ] Run `python3 scripts/package.py` (on Windows use `python` or `py -3`) and check that `manifest.json` is at the installation ZIP’s root.
 - [ ] Confirm the manifest version and release tag agree.
 - [ ] Check the public files for private conversations, downloaded user images, browser configuration, and credentials.
@@ -28,6 +29,6 @@ Publish as a GitHub pre-release while browser acceptance is incomplete. Attach t
 
 ## Optional sidebar layout check
 
-Install Playwright and its Chromium build, then run `node tests/sidebar-layout.browser.cjs`. It renders the sidebar in Chromium with mocked extension APIs and checks narrow widths in both languages and color schemes. Set `CHAT_IMAGE_TEST_CHROMIUM` to use an existing Chromium executable.
+Run `npm ci` to install dev dependencies, then `npx playwright-core install chromium` to fetch the browser, then `npm run layout` (which runs `node tests/sidebar-layout.browser.cjs`). It renders the sidebar in Chromium with mocked extension APIs and checks narrow widths in both languages and color schemes. Set `CHAT_IMAGE_TEST_CHROMIUM` to use an existing Chromium executable. CI runs this test in a separate job.
 
 The extension manager may show the service worker as inactive while idle. Check whether the toolbar button opens the sidebar and whether the extension manager reports a registration error.

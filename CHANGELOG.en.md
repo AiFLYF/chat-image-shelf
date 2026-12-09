@@ -17,6 +17,7 @@
 - Added regression tests for multi-entry ZIP (with CRC verification), empty-data failures, Gemini direct-URL capture, and TIFF gallery handling.
 - Adopted the MIT license; initialized the git repository and configured the remote (not pushed yet).
 - Removed the unreferenced `image-shelf.ico`.
+- Added ESLint static checks (no-undef / no-shadow / no-use-before-define, etc.) and a CI layout-test job; dev dependencies are managed via npm while the extension runtime stays dependency-free.
 
 ## 1.3.1
 

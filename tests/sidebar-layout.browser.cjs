@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const { chromium } = require('playwright');
+const { chromium } = require('playwright-core');
 const root = path.join(__dirname, '../extension');
 
 (async () => {
@@ -16,10 +16,10 @@ const root = path.join(__dirname, '../extension');
       const page = await browser.newPage();
       const faults = [];
       page.on('pageerror', error => faults.push(error.message));
-      await page.addInitScript(initial => {
+      await page.addInitScript(locale => {
         const event = () => ({ addListener() {} });
         globalThis.chrome = {};
-        chrome.i18n = { getUILanguage: () => initial };
+        chrome.i18n = { getUILanguage: () => locale };
         chrome.tabs = {
           query: async () => [{ id: 3, url: 'https://chatgpt.com/c/fixture' }],
           onActivated: event(), onUpdated: event()
