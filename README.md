@@ -1,5 +1,10 @@
 # 图拾 · ChatImageShelf
 
+[![Verify](https://github.com/AiFLYF/chat-image-shelf/actions/workflows/verify.yml/badge.svg)](https://github.com/AiFLYF/chat-image-shelf/actions/workflows/verify.yml)
+[![Release](https://img.shields.io/github/v/release/AiFLYF/chat-image-shelf?include_prereleases&sort=semver)](https://github.com/AiFLYF/chat-image-shelf/releases/latest)
+[![License: MIT](https://img.shields.io/github/license/AiFLYF/chat-image-shelf)](LICENSE)
+[![Manifest V3](https://img.shields.io/badge/Manifest-V3-4285F4?logo=googlechrome&logoColor=white)](extension/manifest.json)
+
 [English documentation](README.en.md)
 
 Chrome / Edge 的 Manifest V3 扩展。在当前会话旁打开侧栏，收集 ChatGPT 与 Gemini 的生成图片，预览原图、逐张下载或批量导出 ZIP。

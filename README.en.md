@@ -1,5 +1,10 @@
 # ChatImageShelf
 
+[![Verify](https://github.com/AiFLYF/chat-image-shelf/actions/workflows/verify.yml/badge.svg)](https://github.com/AiFLYF/chat-image-shelf/actions/workflows/verify.yml)
+[![Release](https://img.shields.io/github/v/release/AiFLYF/chat-image-shelf?include_prereleases&sort=semver)](https://github.com/AiFLYF/chat-image-shelf/releases/latest)
+[![License: MIT](https://img.shields.io/github/license/AiFLYF/chat-image-shelf)](LICENSE)
+[![Manifest V3](https://img.shields.io/badge/Manifest-V3-4285F4?logo=googlechrome&logoColor=white)](extension/manifest.json)
+
 [中文文档](README.md)
 
 A Manifest V3 extension for desktop Chrome and Edge. Open the sidebar alongside a ChatGPT or Gemini conversation to collect generated originals, preview them, and download individual images or a ZIP archive.
