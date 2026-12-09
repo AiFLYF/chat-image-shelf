@@ -19,6 +19,7 @@
 - 移除未被引用的 `image-shelf.ico`。
 - 新增 ESLint 静态检查（no-undef / no-shadow / no-use-before-define 等）与 CI 布局测试 job；开发依赖经 npm 管理，扩展运行时仍零依赖。
 - 将 GitHub Actions 固定到提交 SHA；新增 `.gitattributes` 统一 LF 行尾。
+- 新增标签驱动的 `Release` 工作流：推送 `v*` 标签自动 lint、测试、打包并发布附带安装 ZIP 的 GitHub Release。
 
 ## 1.3.1
 

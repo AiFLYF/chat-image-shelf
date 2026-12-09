@@ -19,6 +19,7 @@
 - Removed the unreferenced `image-shelf.ico`.
 - Added ESLint static checks (no-undef / no-shadow / no-use-before-define, etc.) and a CI layout-test job; dev dependencies are managed via npm while the extension runtime stays dependency-free.
 - Pinned GitHub Actions to commit SHAs; added `.gitattributes` to normalize line endings to LF.
+- Added a tag-driven `Release` workflow: pushing a `v*` tag automatically lints, tests, packages, and publishes a GitHub Release with the installation ZIP.
 
 ## 1.3.1
 

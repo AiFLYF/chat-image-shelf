@@ -60,6 +60,16 @@ npm run layout
 
 The browser ZIP is written to `dist/`. On pushes and pull requests GitHub Actions runs lint, unit tests, and packaging, plus the layout test in a separate job.
 
+### Automated releases
+
+Pushing a `v*` tag triggers the `Release` workflow: it lints, tests, packages, and creates a GitHub Release with the installation ZIP attached (preferring the matching CHANGELOG section as notes). Tags containing a `-` suffix (e.g. `v1.4.0-beta.1`) are marked as pre-releases. After committing, publishing a new version is just:
+
+```bash
+git tag v1.3.3 && git push origin v1.3.3
+```
+
+Signed-in browser acceptance should still follow the [release checklist](docs/RELEASE-CHECKLIST.en.md); use a pre-release tag until acceptance is complete.
+
 | Path | Contents |
 | --- | --- |
 | `extension/` | Unpacked browser extension and localized assets |

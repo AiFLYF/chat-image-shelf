@@ -28,7 +28,7 @@
 
 ## GitHub 发布
 
-若真实浏览器验收尚未完成，将 Release 标记为 pre-release，并注明未验证的场景。Release 附上 `dist/` 生成的安装 ZIP。公开仓库与浏览器商店上架是两个独立步骤。
+推送 `v*` 标签会触发 `Release` 工作流自动 lint、测试、打包并发布附带安装 ZIP 的 GitHub Release；含 `-` 后缀的标签自动标记为 pre-release。若真实浏览器验收尚未完成，请使用 pre-release 标签（如 `v1.3.3-beta.1`），并在说明中注明未验证的场景。也可在 Actions 页面手动重跑该工作流。公开仓库与浏览器商店上架是两个独立步骤。
 
 ## 可选侧栏布局验证
 

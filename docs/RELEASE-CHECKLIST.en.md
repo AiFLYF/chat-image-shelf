@@ -25,7 +25,7 @@ Use test conversations. Record browser and extension versions and the result for
 | Resume and retry | Pausing or closing preserves completed images, and failures can be retried |
 | Clear and switch | Clearing affects only the current conversation and leaves already downloaded files intact |
 
-Publish as a GitHub pre-release while browser acceptance is incomplete. Attach the installation ZIP from `dist/`. Browser store distribution is a separate release step.
+Pushing a `v*` tag triggers the `Release` workflow, which lints, tests, packages, and publishes a GitHub Release with the installation ZIP attached; tags with a `-` suffix are automatically marked as pre-releases. While signed-in browser acceptance is incomplete, use a pre-release tag (e.g. `v1.3.3-beta.1`) and note the unverified scenarios. The workflow can also be re-run from the Actions page. Browser store distribution is a separate release step.
 
 ## Optional sidebar layout check
 

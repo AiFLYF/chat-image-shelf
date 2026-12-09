@@ -60,6 +60,16 @@ npm run layout
 
 安装包生成在 `dist/`。GitHub Actions 在 push 和 pull request 时运行 lint、单元测试、打包，并在独立 job 中运行布局测试。
 
+### 自动发布
+
+推送 `v*` 标签会触发 `Release` 工作流：自动 lint、测试、打包，并创建附带安装 ZIP 的 GitHub Release（优先使用 CHANGELOG 对应版本段落作为说明）。含 `-` 后缀的标签（如 `v1.4.0-beta.1`）会标记为 pre-release。完成提交后发布新版只需：
+
+```bash
+git tag v1.3.3 && git push origin v1.3.3
+```
+
+真实登录态验收仍应按[发布检查单](docs/RELEASE-CHECKLIST.md)执行；验收未完成时建议先使用 pre-release 标签。
+
 | 路径 | 内容 |
 | --- | --- |
 | `extension/` | 可直接加载的扩展，以及图标资源 |

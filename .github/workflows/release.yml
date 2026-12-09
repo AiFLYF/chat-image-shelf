@@ -1,0 +1,40 @@
+name: Release
+on:
+  push:
+    tags:
+      - 'v*'
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: python3 scripts/package.py
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          version="${tag#v}"
+          zip="dist/chat-image-shelf-v${version}.zip"
+          test -f "$zip"
+          # Use the curated changelog section when present; otherwise auto notes.
+          awk -v v="$version" '$0 == "## " v {f=1;next} /^## /{f=0} f' CHANGELOG.md > notes.md
+          case "$tag" in *-*) pre=(--prerelease);; *) pre=();; esac
+          if [ -s notes.md ]; then
+            gh release create "$tag" "$zip" --verify-tag \
+              --title "图拾 · ChatImageShelf $tag" --notes-file notes.md "${pre[@]}"
+          else
+            gh release create "$tag" "$zip" --verify-tag \
+              --title "图拾 · ChatImageShelf $tag" --generate-notes "${pre[@]}"
+          fi
