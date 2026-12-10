@@ -40,7 +40,7 @@
         return;
       }
       if (!ready || msg.session !== session) return;
-      if (['failure', 'progress', 'done'].includes(msg.type)) {
+      if (['failure', 'progress', 'waiting', 'done'].includes(msg.type)) {
         port.postMessage({ type: msg.type, id: msg.id, key: msg.key, message: msg.message,
           attempt: msg.attempt, stopped: msg.stopped, error: msg.error, candidates: msg.candidates });
         return;
@@ -87,12 +87,10 @@
     }
 
     addEventListener('message', receive);
-    const heartbeat = setInterval(() => surface('heartbeat'), 3000);
     port.onDisconnect.addListener(() => {
       connected = false;
       credit?.(false);
       surface('pause');
-      clearInterval(heartbeat);
       removeEventListener('message', receive);
     });
   });

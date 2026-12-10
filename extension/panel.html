@@ -35,6 +35,21 @@
       <div><dt data-l10n-text="失败">失败</dt><dd id="failures">0</dd></div>
       <div><dt data-l10n-text="容量">容量</dt><dd id="size">0 MiB</dd></div>
     </dl>
+    <div class="attempt-setting">
+      <label for="attempts" data-l10n-text="每张图最多尝试">每张图最多尝试</label>
+      <select id="attempts">
+        <option value="1" data-l10n-text="1 次（快速）">1 次（快速）</option>
+        <option value="2">2</option>
+        <option value="3" selected data-l10n-text="3 次（推荐）">3 次（推荐）</option>
+        <option value="4">4</option>
+        <option value="5" data-l10n-text="5 次（弱网）">5 次（弱网）</option>
+        <option value="6">6</option>
+        <option value="7">7</option>
+        <option value="8">8</option>
+        <option value="9">9</option>
+        <option value="10">10</option>
+      </select>
+    </div>
     <div class="actions">
       <button id="start" class="primary" type="button" data-l10n-text="开始收集">开始收集</button>
       <button id="manual" class="secondary" type="button" hidden data-l10n-text="点图收集">点图收集</button>

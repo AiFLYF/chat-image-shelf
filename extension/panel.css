@@ -87,7 +87,8 @@ dialog p { margin: 9px 0 12px; color: var(--muted); }
 .no-thumbnail .tile-preview img { display: none; }
 
 .header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
-.header-actions label { font-size: 12px; color: var(--muted); }
-.header-actions select { min-inline-size: 0; max-inline-size: min(155px, 100%); min-height: 34px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: var(--card); font: inherit; font-size: 12px; }
+.attempt-setting { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 12px 12px; }
+.header-actions label, .attempt-setting label { font-size: 12px; color: var(--muted); }
+select { min-inline-size: 0; max-inline-size: min(155px, 100%); min-height: 34px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: var(--card); font: inherit; font-size: 12px; }
 .header-actions .clear { margin-inline-start: auto; }
-.header-actions select:focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
+select:focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }

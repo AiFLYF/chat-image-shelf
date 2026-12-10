@@ -6,7 +6,7 @@
   if (!task) return;
   const { check, sleep, route } = task;
   const taskSignal = task.signal;
-  const CFG = { timeout: 40000, settle: 3000, gap: 650 };
+  const CFG = { timeout: 55000, settle: 3000, gap: 650, historyWait: 6500 };
   const valid = () => !task.stopped() && route === location.origin + location.pathname;
   const format = globalThis.imageFormat;
 
@@ -138,7 +138,7 @@
           url,
           {
             credentials: 'include',
-            signal: AbortSignal.any([taskSignal, AbortSignal.timeout(25000)])
+            signal: AbortSignal.any([taskSignal, AbortSignal.timeout(40000)])
           }
         );
 
@@ -341,7 +341,7 @@
       btn.getAttribute('aria-disabled') !== 'true' &&
       btn.getAttribute('aria-busy') !== 'true';
 
-    const deadline = Date.now() + 15000;
+    const deadline = Date.now() + 25000;
 
     while (!ready() && Date.now() < deadline) {
       check();
@@ -434,8 +434,11 @@
   const oldScroll = [];
 
   try {
-    const initial = buttons();
-    for (let node = initial[0]; node; node = node.parentElement) {
+    const initial = await task.waitForCandidates(() => {
+      const found = buttons();
+      return found.length ? found : null;
+    });
+    for (let node = initial?.[0]; node; node = node.parentElement) {
       if (node.scrollHeight > node.clientHeight + 5) oldScroll.push([node, node.scrollTop]);
     }
     if (document.scrollingElement && !oldScroll.some(([el]) => el === document.scrollingElement)) {
@@ -482,11 +485,12 @@
     if (scroller) scroller.scrollTop = reverse ? 0 : scroller.scrollHeight;
     await sleep(500);
 
-    let stable = 0;
+    let stableSince;
     let lastHeight = scroller?.scrollHeight;
     for (let step = 0; step < 2000; step++) {
       check();
       const anchorTop = scroller?.scrollTop;
+      const previousCount = seen.size;
       const groups = [...document.querySelectorAll('model-response')];
       const occurrences = new Map();
       const wrappers = new Set();
@@ -513,13 +517,14 @@
       }
       if (!scroller) break;
       scroller.scrollTop = anchorTop;
-      if (scroller.scrollHeight !== lastHeight) stable = 0;
+      if (scroller.scrollHeight !== lastHeight || seen.size !== previousCount) stableSince = undefined;
       lastHeight = scroller.scrollHeight;
       const top = reverse ? -Math.max(0, scroller.scrollHeight - scroller.clientHeight) : 0;
       if (Math.abs(scroller.scrollTop - top) < 5) {
-        if (++stable >= 5) break;
+        stableSince ??= performance.now();
+        if (performance.now() - stableSince >= CFG.historyWait) break;
       } else {
-        stable = 0;
+        stableSince = undefined;
       }
       scroller.scrollTop = Math.max(top, scroller.scrollTop - Math.max(100, scroller.clientHeight * 0.65));
       await sleep(550);

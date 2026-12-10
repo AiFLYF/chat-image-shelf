@@ -1,6 +1,6 @@
 {
   "name": "chat-image-shelf",
-  "version": "1.3.2",
+  "version": "1.3.3",
   "private": true,
   "description": "图拾 · ChatImageShelf — collect ChatGPT/Gemini generated originals in a browser side panel.",
   "license": "MIT",

@@ -36,30 +36,53 @@
       window.postMessage({ tag, session: token.session, type, ...fields }, origin);
     const finished = new Set(token.finished);
     const failed = new Set(token.failed);
+    const totalAttempts = Number.isInteger(token.totalAttempts) && token.totalAttempts >= 1 &&
+      token.totalAttempts <= 10 ? token.totalAttempts : 3;
     const pending = new Map();
     let sequence = 0;
-    let heartbeat = performance.now();
 
     function receive(event) {
       const msg = event.data;
       if (event.source !== window || event.origin !== origin ||
           msg?.tag !== tag || msg.session !== token.session) return;
       if (msg.type === 'pause') controller.abort();
-      if (msg.type === 'heartbeat') heartbeat = performance.now();
       if (msg.type === 'ack') pending.get(msg.id)?.(msg.error);
     }
     addEventListener('message', receive);
+    // The bridge aborts on port disconnect. A delayed page timer is not a disconnect.
     const monitor = setInterval(() => {
-      if (location.origin + location.pathname !== route || performance.now() - heartbeat > 45000) {
-        controller.abort();
-      }
+      if (location.origin + location.pathname !== route) controller.abort();
     }, 500);
 
-    const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+    const sleep = ms => new Promise(resolve => {
+      if (controller.signal.aborted) {
+        resolve();
+        return;
+      }
+      const timer = setTimeout(done, ms);
+      function done() {
+        clearTimeout(timer);
+        controller.signal.removeEventListener('abort', done);
+        resolve();
+      }
+      controller.signal.addEventListener('abort', done, { once: true });
+    });
     const stopped = () => controller.signal.aborted || location.origin + location.pathname !== route;
     const check = () => {
       if (stopped()) throw new Error('任务已暂停或会话页面已切换');
     };
+
+    async function waitFor(find, timeout, interval = 150) {
+      const deadline = performance.now() + timeout;
+      do {
+        check();
+        const result = find();
+        if (result) return result;
+        const remaining = deadline - performance.now();
+        if (remaining <= 0) return null;
+        await sleep(Math.min(interval, remaining));
+      } while (true);
+    }
 
     async function commit(type, fields) {
       check();
@@ -81,13 +104,19 @@
     }
 
     return {
-      route, sleep, stopped, check, signal: controller.signal, manual: token.manual === true,
+      route, sleep, stopped, check, waitFor, signal: controller.signal, manual: token.manual === true,
+      waitForCandidates(find) {
+        const candidates = find();
+        if (candidates) return candidates;
+        send('waiting');
+        return waitFor(find, 15000, 500);
+      },
       async process(key, collect, gap) {
         check();
         if (finished.has(key) || (token.retryOnly && !failed.has(key))) return;
         let result;
         let message;
-        for (let attempt = 1; attempt <= 3; attempt++) {
+        for (let attempt = 1; attempt <= totalAttempts; attempt++) {
           check();
           send('progress', { attempt });
           try {
@@ -102,7 +131,7 @@
             result = undefined;
             check();
             message = String(error.message || error).slice(0, 400);
-            if (attempt < 3) await sleep(attempt === 1 ? 1200 : 3000);
+            if (attempt < totalAttempts) await sleep(attempt === 1 ? 1200 : attempt === 2 ? 3000 : 6000);
           }
         }
         if (result) {

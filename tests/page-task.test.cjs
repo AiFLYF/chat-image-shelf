@@ -10,7 +10,7 @@ const tag = 'conversation-image-archive';
 const session = 'fixture';
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
-async function setup(config = {}) {
+async function setup(config = {}, timers = {}) {
   let window;
   const handlers = new Set();
   const messages = [];
@@ -20,9 +20,10 @@ async function setup(config = {}) {
   });
   const context = vm.createContext({
     location, Blob, AbortController, performance, clearTimeout, setInterval, clearInterval,
-    setTimeout: (fn, ms) => setTimeout(fn, ms < 4000 ? 1 : ms),
+    setTimeout: (fn, ms) => setTimeout(fn, ms <= 6000 && ms !== 5000 ? 1 : ms),
     addEventListener: (_, fn) => handlers.add(fn),
     removeEventListener: (_, fn) => handlers.delete(fn),
+    ...timers,
     postMessage: message => {
       messages.push(message);
       if (message.type === 'ready') send({ type: 'start', route, finished: [], failed: [], ...config });
@@ -32,7 +33,7 @@ async function setup(config = {}) {
   window = vm.runInContext('globalThis', context);
   context.window = window;
   vm.runInContext(source, context);
-  return { task: await context.imageArchiveTask(), send, messages };
+  return { task: await context.imageArchiveTask(), send, messages, location };
 }
 
 test('skips committed checkpoints, retries, and continues past a failed item', async () => {
@@ -58,6 +59,59 @@ test('retry-only scans target failed keys, and pause skips future work', async (
     send({ type: 'pause' });
     await flush();
     await assert.rejects(task.process('failed', () => assert.fail('pause ignored'), 0), /暂停/);
+  } finally {
+    task.finish();
+  }
+});
+
+test('uses the configured attempt limit for both ordinary scans and retry-only scans', async () => {
+  for (const [config, expected] of [
+    [{ totalAttempts: 1 }, 1],
+    [{ totalAttempts: 5, retryOnly: true, failed: ['image'] }, 5],
+    [{ totalAttempts: 11 }, 3]
+  ]) {
+    const { task, messages } = await setup(config);
+    try {
+      await task.process('image', () => { throw new Error('offline'); }, 0);
+      assert.deepEqual(messages.filter(msg => msg.type === 'progress').map(msg => msg.attempt),
+        Array.from({ length: expected }, (_, index) => index + 1));
+      assert.equal(messages.filter(msg => msg.type === 'failure').length, 1);
+    } finally {
+      task.finish();
+    }
+  }
+});
+
+test('cancels an initial image wait when the user pauses', async () => {
+  const { task, send, messages } = await setup();
+  try {
+    const pending = task.waitForCandidates(() => null);
+    assert.ok(messages.some(msg => msg.type === 'waiting'));
+    send({ type: 'pause' });
+    await assert.rejects(pending, /暂停/);
+  } finally {
+    task.finish();
+  }
+});
+
+test('timer throttling does not pause collection, but changing conversations aborts it', async () => {
+  let now = 0;
+  let monitor;
+  const { task, messages, location } = await setup({}, {
+    performance: { now: () => now },
+    setInterval: callback => { monitor = callback; },
+    clearInterval: () => {}
+  });
+  try {
+    now = 60000;
+    monitor();
+    assert.equal(task.signal.aborted, false);
+    await task.process('after-backgrounding', () => ({ blob: new Blob(['image']) }), 0);
+    assert.ok(messages.some(msg => msg.type === 'image'));
+
+    location.pathname = '/c/another';
+    monitor();
+    assert.equal(task.signal.aborted, true);
   } finally {
     task.finish();
   }

@@ -8,6 +8,11 @@ function resolveLocale(preference, browserLocale) {
 }
 
 const english = {
+  '每张图最多尝试': 'Max attempts per image',
+  '1 次（快速）': '1 (quick)',
+  '3 次（推荐）': '3 (recommended)',
+  '5 次（弱网）': '5 (slow connection)',
+  '正在等待会话图片加载…': 'Waiting for conversation images to load…',
   '当前会话': 'Current conversation',
   '收集任务': 'Collection task',
   '正在载入…': 'Loading…',
@@ -91,6 +96,7 @@ const english = {
   '传输图片数据超时': 'Image transfer timed out.',
   '不支持的图片地址': 'Unsupported image URL.',
   '官方保存按钮不可用': 'The site’s save button is unavailable.',
+  '下载菜单中未找到原图保存选项': 'No original-image save option was recognized in the download menu.',
   '官方保存按钮已点击，但没有捕获到原图响应': 'The save button was clicked, but no original image response was captured.',
   '图片节点已失效': 'The image is no longer on the page.',
   '已打开图片，但当前查看器没有可识别的官方保存按钮': 'The image opened, but no site save button was recognized.',
@@ -117,7 +123,7 @@ const englishPatterns = [
   [/^预览第 (\d+) 张原图$/, 'Preview original image $1'],
   [/^下载第 (\d+) 张原图$/, 'Download original image $1'],
   [/^第 (\d+) 张原图$/, 'Original image $1'],
-  [/^正在获取原图 · 第 (\d+)\/3 次尝试$/, 'Collecting original · attempt $1 of 3'],
+  [/^正在获取原图 · 第 (\d+)\/(\d+) 次尝试$/, 'Collecting original · attempt $1 of $2'],
   [/^正在打包第 (\d+)\/(\d+) 个 ZIP…$/, 'Building ZIP $1 of $2…'],
   [/^已提交 (\d+) 个 ZIP 下载，共 (\d+) 张原图。请在浏览器下载列表查看进度。$/, 'Requested $1 ZIP downloads containing $2 originals. Check your browser downloads.'],
   [/^有 (\d+) 张图片缓存缺失，已跳过。$/, '$1 images were missing from the cache and were skipped.'],

@@ -1,6 +1,19 @@
 const $ = id => document.getElementById(id);
 const controls = ['start', 'manual', 'pause', 'retry', 'export', 'clear'];
 controls.forEach(id => { $(id).disabled = true; });
+const attemptsPicker = $('attempts');
+const attemptsKey = 'chat-image-shelf-attempts';
+try {
+  const storedAttempts = localStorage.getItem(attemptsKey);
+  if ([...attemptsPicker.options].some(option => option.value === storedAttempts)) {
+    attemptsPicker.value = storedAttempts;
+  }
+} catch {}
+attemptsPicker.addEventListener('change', () => {
+  try {
+    localStorage.setItem(attemptsKey, attemptsPicker.value);
+  } catch {}
+});
 const status = message => ui($('status'), message);
 const miB = bytes => bytes > 0 && bytes < 1048576
   ? `${Math.max(1, Math.round(bytes / 1024))} KiB`
@@ -76,6 +89,7 @@ function render() {
   $('retry').hidden = !failed.length;
   ui($('clear'), isScanning() ? '停止并清理' : '清理');
   $('start').disabled = !route || Boolean(operation);
+  attemptsPicker.disabled = isScanning();
   $('pause').disabled = !pause;
   $('retry').disabled = !route || Boolean(operation) || !failed.length;
   $('export').disabled = !files.length || Boolean(operation);
@@ -146,6 +160,7 @@ async function scan(retryOnly, manual = false) {
   const snapshot = [...records.values()];
   const config = {
     type: 'configure', route, retryOnly, manual,
+    totalAttempts: Number(attemptsPicker.value),
     finished: snapshot.filter(row => row.hash).map(row => row.key),
     failed: snapshot.filter(row => row.error).map(row => row.key)
   };
@@ -197,7 +212,11 @@ async function scan(retryOnly, manual = false) {
           return;
         }
         if (msg.type === 'progress') {
-          if (!pauseRequested) status(`正在获取原图 · 第 ${Number(msg.attempt) || 1}/3 次尝试`);
+          if (!pauseRequested) status(`正在获取原图 · 第 ${Number(msg.attempt) || 1}/${config.totalAttempts} 次尝试`);
+          return;
+        }
+        if (msg.type === 'waiting') {
+          if (!pauseRequested) status('正在等待会话图片加载…');
           return;
         }
         if (msg.type === 'image-start') {

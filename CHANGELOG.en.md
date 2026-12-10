@@ -2,6 +2,13 @@
 
 [中文更新日志](CHANGELOG.md)
 
+## 1.3.3
+
+- Added a per-image limit of 1–10 attempts, with 3 recommended by default and 5 for slow connections.
+- ChatGPT and Gemini wait for late images and conversation history and allow more time for slow original-image downloads.
+- Added support for inline ChatGPT gallery thumbnails and the viewer’s original-image download menu.
+- Fixed collection being marked as paused when the browser delays background timers.
+
 ## 1.3.2
 
 - Fixed ZIP export failing at 10 or more images because of an undefined logging function.

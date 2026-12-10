@@ -4,25 +4,9 @@
 
   const task = await globalThis.imageArchiveTask();
   if (!task) return;
-  const { check, sleep, route } = task;
-  const CFG = { timeout: 16000, gap: 140, scrollDelay: 320, historyWait: 2200, maxSteps: 2000 };
+  const { check, sleep, waitFor, route } = task;
+  const CFG = { timeout: 45000, previewWait: 20000, gap: 140, scrollDelay: 320, historyWait: 6500, maxSteps: 2000 };
   const imageFormat = globalThis.imageFormat;
-
-  async function waitFor(fn, timeout = 10000) {
-    const end = Date.now() + timeout;
-
-    while (Date.now() < end) {
-      check();
-
-      const value = fn();
-
-      if (value) return value;
-
-      await sleep(150);
-    }
-
-    return null;
-  }
 
   // ==================== 页面选择器 ====================
 
@@ -75,6 +59,8 @@
   const SAVE_ID = /(?:^|-)(?:image|viewer|lightbox)(?:-[a-z]+)*-(?:save|download)(?:-|$)|(?:^|-)(?:save|download)-image(?:-|$)/i;
   const SAVE_LABEL = /^(?:(?:save|download)(?:\s+(?:image|picture|original|full[- ]size))*|(?:保存|下载|下載|儲存)\s*(?:图片|图像|圖片|圖像|原图|原圖|完整尺寸图像)?)\s*[.…]*$/i;
   const SAVE_SELECTOR = 'a[download],[data-testid*="download" i],[data-testid*="save" i],button[aria-label],button[title],[role="button"][aria-label]';
+  const MENU = '[role="menu"]';
+  const ORIGINAL_LABEL = /^(?:(?:(?:save|download)\s+)?(?:original(?:\s+(?:image|picture|file|size))?|(?:full[- ]size)(?:\s+(?:image|picture))?)|(?:(?:保存|下载|下載)\s*)?(?:原图|原圖|原始(?:图像|圖片|圖片檔案|图片|尺寸)|完整尺寸图像))$/i;
 
   const source = img =>
     img?.currentSrc || img?.src || '';
@@ -164,6 +150,31 @@
       score = rank;
     }
     return best;
+  }
+
+  function menuSave(menu) {
+    const items = [...menu.querySelectorAll('[role="menuitem"],a[download]')]
+      .filter(el => !el.hasAttribute('aria-haspopup') && usable(el));
+    return items.find(el => labels(el).some(label => ORIGINAL_LABEL.test(label))) ||
+      items.find(el => saveScore(el) > 0);
+  }
+
+  async function openSaveMenu(button) {
+    const existing = new Set([...document.querySelectorAll(MENU)].filter(visible));
+    const findMenu = () => {
+      const controls = button.getAttribute('aria-controls');
+      const controlled = controls && document.getElementById(controls);
+      if (controlled?.matches(MENU) && visible(controlled)) return controlled;
+      const menus = [...document.querySelectorAll(MENU)].filter(el => !existing.has(el) && visible(el));
+      return menus.find(el => button.id && el.getAttribute('aria-labelledby') === button.id) ||
+        (button.getAttribute('aria-expanded') === 'true' && menus.length === 1 ? menus[0] : null);
+    };
+    button.click();
+    const opened = await waitFor(findMenu, 450);
+    if (opened) return opened;
+    // Radix dropdowns handle the keyboard shortcut and pointerdown, not click.
+    button.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', code: 'ArrowDown', bubbles: true, cancelable: true }));
+    return waitFor(findMenu, 2200);
   }
 
   function findClose(root) {
@@ -348,13 +359,24 @@
     check();
     if (!usable(button)) throw new Error('官方保存按钮不可用');
     const job = active = { blobs: new Map(), links: new Set() };
+    let menu;
     try {
-      if (!intercept(button)) button.click();
-      const result = await waitFor(() => job.result || job.network, job.links.size ? 22000 : CFG.timeout);
+      let control = button;
+      if (button.getAttribute('aria-haspopup') === 'menu') {
+        menu = await openSaveMenu(button);
+        control = menu && await waitFor(() => menuSave(menu), 1600);
+        if (!control) throw new Error('下载菜单中未找到原图保存选项');
+      }
+      if (!intercept(control)) control.click();
+      const result = await waitFor(() => job.result || job.network, CFG.timeout);
       if (!result) throw job.error || new Error('官方保存按钮已点击，但没有捕获到原图响应');
       return result;
     } finally {
       active = null;
+      if (visible(menu)) {
+        const target = menu.contains(document.activeElement) ? document.activeElement : menu;
+        target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
+      }
     }
   }
 
@@ -384,7 +406,7 @@
         const match = chooseSave(candidates.filter(el => viewerRoot(el)));
         if (match) viewer = viewerRoot(match);
         return match;
-      }, 4200);
+      }, 10000);
       if (!save) throw new Error('已打开图片，但当前查看器没有可识别的官方保存按钮');
       return await captureSave(save);
     } finally {
@@ -434,18 +456,8 @@
     return document.scrollingElement;
   }
 
-  const scroller = findScroller();
-
-  if (!scroller) {
-    task.finish('未找到聊天滚动容器');
-    return;
-  }
-
-  const reverse =
-    getComputedStyle(scroller).flexDirection ===
-    'column-reverse';
-
-  const oldTop = scroller.scrollTop;
+  let scroller;
+  let oldTop;
 
   // ==================== 图片节点去重 ====================
 
@@ -516,21 +528,24 @@
   // ==================== 多图图片组处理 ====================
 
   function thumbnails(gallery) {
-    return [...gallery.querySelectorAll(
-      'button,[role="button"]'
-    )].filter(btn =>
+    // The thumbnail rail can sit beside the preview gallery in the same card.
+    const rail = gallery.nextElementSibling;
+    const containers = rail?.matches('[role="group"]') ? [gallery, rail] : [gallery];
+    return containers.flatMap(el => [...el.querySelectorAll('button,[role="button"]')]).filter(btn =>
       !btn.matches(PREVIEW) &&
       btn.querySelector('img') &&
       labels(btn).some(text =>
-        /^(select image|select picture|选择图像|选择图片|選擇圖片|選取圖片)\s*\d*/i.test(text)
+        /^(?:select (?:image|picture)|show (?:generated )?(?:image|picture)|选择图像|选择图片|選擇圖片|選取圖片|显示生成的(?:图像|图片)|顯示生成的(?:圖像|圖片))\s*\d*/i.test(text)
       )
     );
   }
 
   function previewImage(gallery) {
-    return gallery.querySelector(PREVIEW_IMAGE) ||
+    const previews = [...gallery.querySelectorAll(PREVIEW_IMAGE)];
+    if (previews.length) return previews.find(img => !img.closest('[aria-hidden="true"]') && visible(img));
 
-      [...gallery.querySelectorAll('img')]
+    return [...gallery.querySelectorAll('img')]
+        .filter(img => !img.closest('[aria-hidden="true"]') && visible(img))
         .sort((a, b) =>
           (b.naturalWidth * b.naturalHeight) -
           (a.naturalWidth * a.naturalHeight)
@@ -568,30 +583,32 @@
             thumb.querySelector('img')
           );
 
-          thumb.click();
+          if (thumb.getAttribute('aria-pressed') !== 'true') thumb.click();
 
           img = await waitFor(() => {
             const p = previewImage(gallery);
 
-            if (!p?.complete || !p.naturalWidth) {
+            const selected = thumb.isConnected ? thumb : thumbnails(gallery)[i];
+            if (!p?.complete || !p.naturalWidth || !selected ||
+                selected.getAttribute('aria-pressed') === 'false') {
               return null;
             }
 
             const indexMatch = (p.alt || '').match(
-              /(?:image|picture|图像|图片|圖片)\s*(\d+)\s*$/i
+              /(?:image|picture|图像|图片|圖像|圖片)\s*(\d+)\s*$/i
             );
 
             if (
               (indexMatch &&
                 Number(indexMatch[1]) === i + 1) ||
 
-              (expectedSrc &&
+              (!indexMatch && expectedSrc &&
                 source(p) === expectedSrc)
             ) return p;
 
             return null;
 
-          }, 10000);
+          }, CFG.previewWait);
 
         } else {
           img = await waitFor(() => {
@@ -601,7 +618,7 @@
               ? p
               : null;
 
-          }, 10000);
+          }, CFG.previewWait);
         }
 
         if (!img) {
@@ -643,7 +660,7 @@
     await task.process(key, async () => {
       const ready = await waitFor(
         () => img.complete && img.naturalWidth,
-        10000
+        CFG.previewWait
       );
 
       if (!ready) {
@@ -657,9 +674,7 @@
 
   // ==================== 扫描当前页面 ====================
 
-  async function scan() {
-    check();
-
+  function findCandidates() {
     const root = document.querySelector('main') || document;
     const galleries = [...root.querySelectorAll(GALLERY)]
       .filter(el => !el.closest(USER) && visible(el));
@@ -667,13 +682,16 @@
     for (const img of root.querySelectorAll('img')) {
       if (!images.has(img) && generatedImage(img)) images.add(img);
     }
+    const standalone = [...images].filter(img =>
+      !img.closest(GALLERY) && !img.closest(USER) && !img.closest(DIALOG) && visible(img));
+    return galleries.length || standalone.length ? { galleries, standalone } : null;
+  }
 
-    for (const gallery of galleries) await processGallery(gallery);
-    for (const img of images) {
-      if (!img.closest(GALLERY) && !img.closest(USER) && !img.closest(DIALOG) && visible(img)) {
-        await processLegacy(img);
-      }
-    }
+  async function scan(candidates = findCandidates()) {
+    check();
+    if (!candidates) return;
+    for (const gallery of candidates.galleries) await processGallery(gallery);
+    for (const img of candidates.standalone) await processLegacy(img);
   }
 
   function pickImage() {
@@ -713,6 +731,12 @@
   // ==================== 主程序 ====================
 
   try {
+    const initial = task.manual ? null : await task.waitForCandidates(findCandidates);
+    scroller = findScroller();
+    if (!scroller) throw new Error('未找到聊天滚动容器');
+    oldTop = scroller.scrollTop;
+    const reverse = getComputedStyle(scroller).flexDirection === 'column-reverse';
+
     // 安装下载拦截器
 
     URL.createObjectURL = wrappedCreate;
@@ -739,7 +763,7 @@
     }
 
     // Read mounted cards before moving a potentially virtualized conversation.
-    await scan();
+    await scan(initial);
     scroller.scrollTop = reverse
       ? 0
       : scroller.scrollHeight;
@@ -868,7 +892,7 @@
     }
 
     if (
-      route === location.origin + location.pathname
+      scroller && route === location.origin + location.pathname
     ) {
       scroller.scrollTop = oldTop;
     }

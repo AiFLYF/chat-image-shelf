@@ -17,8 +17,8 @@ A Manifest V3 extension for desktop Chrome and Edge. Open the sidebar alongside 
 
 ## Features
 
-- Scan the current conversation and the history loaded while scrolling. ChatGPT also supports selecting an image manually.
-- Keep a checkpoint for each saved image, pause collection, retry failed items, or stop and clear the current conversation’s cache.
+- Scan the current conversation and the history loaded while scrolling, with extra time for images to appear on slow connections. ChatGPT supports multi-image groups and manual image selection.
+- Save a checkpoint for each image, pause collection, retry failed items, or stop and clear the current conversation’s cache. Set a maximum of 1–10 attempts per image in the sidebar. The default is 3, and 5 is recommended for slow connections.
 - Preview images in the gallery and see their resolution, format, and size. Older cached images gain resolution information as they are viewed.
 - Deduplicate byte-identical images within each conversation using SHA-256.
 - Download individual originals or build ZIP archives in a worker. Archive parts are bounded to 512 MiB of image data or 10,000 images, with a 64 MiB limit per image.

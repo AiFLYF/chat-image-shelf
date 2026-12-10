@@ -33,6 +33,7 @@ const root = path.join(__dirname, '../extension');
       await page.goto('https://chat-image-shelf.test/panel.html');
       await page.waitForFunction(() => !document.querySelector('#start').disabled, null, {timeout: 5000});
       assert.equal(await page.locator('html').getAttribute('lang'), initial === 'en-US' ? 'en' : 'zh-CN');
+      assert.equal(await page.locator('#attempts').inputValue(), '3');
       for (const lang of ['en', 'zh-CN']) {
         await page.selectOption('#language', lang);
         for (const colorScheme of ['light', 'dark']) {
@@ -44,7 +45,7 @@ const root = path.join(__dirname, '../extension');
               const text = document.querySelector('h1');
               return {
                 width: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth,
-                controls: ['#language', '#clear', '#start', '#manual', '#export'].map(selector => {
+                controls: ['#language', '#attempts', '#clear', '#start', '#manual', '#export'].map(selector => {
                   const rect = box(selector);
                   return { selector, left: rect.left, right: rect.right };
                 }),
@@ -66,9 +67,12 @@ const root = path.join(__dirname, '../extension');
         }
       }
       await page.selectOption('#language', 'en');
+      await page.selectOption('#attempts', '5');
       await page.reload();
       assert.equal(await page.locator('html').getAttribute('lang'), 'en');
       assert.equal(await page.locator('#language').inputValue(), 'en');
+      assert.equal(await page.locator('#attempts').inputValue(), '5');
+      assert.equal(await page.locator('#attempts option:checked').textContent(), '5 (slow connection)');
       assert.deepEqual(faults, []);
       await page.close();
     }

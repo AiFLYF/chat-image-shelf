@@ -69,6 +69,7 @@ test('switches current status and accessibility labels, remembers the choice, an
 
 test('translates existing error records and preserves unknown browser error text', () => {
   const { context } = setup('en-US');
+  assert.equal(context.translateText('正在获取原图 · 第 4/5 次尝试', 'en'), 'Collecting original · attempt 4 of 5');
   assert.equal(context.translateText('3. 官方保存按钮不可用', 'en'), '3. The site’s save button is unavailable.');
   assert.equal(context.translateText('保存断点失败：图片传输不完整', 'en'),
     'Could not save the checkpoint: Image transfer was incomplete.');
