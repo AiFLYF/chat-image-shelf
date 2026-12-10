@@ -5,8 +5,9 @@
 ## 1.3.3
 
 - Added a per-image limit of 1–10 attempts, with 3 recommended by default and 5 for slow connections.
-- ChatGPT and Gemini wait for late images and conversation history and allow more time for slow original-image downloads.
-- Added support for inline ChatGPT gallery thumbnails and the viewer’s original-image download menu.
+- ChatGPT and Gemini start scanning and scrolling immediately, pick up late scroll containers, and recheck for late images in the conversation history.
+- ChatGPT galleries use the site's series download when available, file images by their filename numbers, and fetch missing or invalid images individually.
+- The collector recognizes the updated ChatGPT viewer close button and returns to the latest message when collection started there.
 - Fixed collection being marked as paused when the browser delays background timers.
 
 ## 1.3.2

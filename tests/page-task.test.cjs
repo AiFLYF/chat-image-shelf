@@ -82,11 +82,10 @@ test('uses the configured attempt limit for both ordinary scans and retry-only s
   }
 });
 
-test('cancels an initial image wait when the user pauses', async () => {
-  const { task, send, messages } = await setup();
+test('cancels an image lookup when the user pauses', async () => {
+  const { task, send } = await setup();
   try {
-    const pending = task.waitForCandidates(() => null);
-    assert.ok(messages.some(msg => msg.type === 'waiting'));
+    const pending = task.waitFor(() => null, 15000, 500);
     send({ type: 'pause' });
     await assert.rejects(pending, /暂停/);
   } finally {

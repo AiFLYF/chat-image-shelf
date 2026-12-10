@@ -71,6 +71,7 @@
     const check = () => {
       if (stopped()) throw new Error('任务已暂停或会话页面已切换');
     };
+    const needs = key => !finished.has(key) && (!token.retryOnly || failed.has(key));
 
     async function waitFor(find, timeout, interval = 150) {
       const deadline = performance.now() + timeout;
@@ -104,16 +105,10 @@
     }
 
     return {
-      route, sleep, stopped, check, waitFor, signal: controller.signal, manual: token.manual === true,
-      waitForCandidates(find) {
-        const candidates = find();
-        if (candidates) return candidates;
-        send('waiting');
-        return waitFor(find, 15000, 500);
-      },
+      route, sleep, stopped, check, waitFor, needs, signal: controller.signal, manual: token.manual === true,
       async process(key, collect, gap) {
         check();
-        if (finished.has(key) || (token.retryOnly && !failed.has(key))) return;
+        if (!needs(key)) return;
         let result;
         let message;
         for (let attempt = 1; attempt <= totalAttempts; attempt++) {

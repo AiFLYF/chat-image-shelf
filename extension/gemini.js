@@ -6,7 +6,7 @@
   if (!task) return;
   const { check, sleep, route } = task;
   const taskSignal = task.signal;
-  const CFG = { timeout: 55000, settle: 3000, gap: 650, historyWait: 6500 };
+  const CFG = { timeout: 55000, settle: 3000, gap: 650, historyWait: 3500, emptyWait: 8000 };
   const valid = () => !task.stopped() && route === location.origin + location.pathname;
   const format = globalThis.imageFormat;
 
@@ -58,6 +58,17 @@
           !hidden(n.closest('model-response'))
         )
     )];
+  }
+
+  function findScroller() {
+    const scrollable = el => el.clientHeight > 0 && el.scrollHeight > el.clientHeight + 5 &&
+      /auto|scroll/.test(getComputedStyle(el).overflowY);
+    const response = document.querySelector('model-response');
+    for (let el = response?.parentElement; el; el = el.parentElement) {
+      if (scrollable(el)) return el;
+    }
+    return [...document.querySelectorAll('main, infinite-scroller, [role="main"]')].find(scrollable) ||
+      document.scrollingElement;
   }
 
   // ==================== 原图地址识别 ====================
@@ -431,20 +442,9 @@
       'dispatchEvent'
     );
 
-  const oldScroll = [];
+  const oldScroll = new Map();
 
   try {
-    const initial = await task.waitForCandidates(() => {
-      const found = buttons();
-      return found.length ? found : null;
-    });
-    for (let node = initial?.[0]; node; node = node.parentElement) {
-      if (node.scrollHeight > node.clientHeight + 5) oldScroll.push([node, node.scrollTop]);
-    }
-    if (document.scrollingElement && !oldScroll.some(([el]) => el === document.scrollingElement)) {
-      oldScroll.push([document.scrollingElement, document.scrollingElement.scrollTop]);
-    }
-
     URL.createObjectURL = wrappedCreate;
 
     HTMLAnchorElement.prototype.click =
@@ -474,35 +474,45 @@
     } catch {}
 
     const seen = new Set();
-    const scroller = oldScroll.find(([el]) => /auto|scroll/.test(getComputedStyle(el).overflowY))?.[0]
-      || [...document.querySelectorAll('main, infinite-scroller, [role="main"]')].find(el =>
-        el.clientHeight && /auto|scroll/.test(getComputedStyle(el).overflowY) &&
-        el.scrollHeight > el.clientHeight + 5)
-      || document.scrollingElement;
-    if (scroller && !oldScroll.some(([el]) => el === scroller)) oldScroll.push([scroller, scroller.scrollTop]);
-    const reverse = scroller && getComputedStyle(scroller).flexDirection === 'column-reverse';
-    check();
-    if (scroller) scroller.scrollTop = reverse ? 0 : scroller.scrollHeight;
-    await sleep(500);
-
+    let scroller;
+    let startAtLatest = true;
     let stableSince;
-    let lastHeight = scroller?.scrollHeight;
+    let lastHeight;
     for (let step = 0; step < 2000; step++) {
       check();
+      if (!scroller?.isConnected || scroller === document.scrollingElement || scroller.scrollHeight <= scroller.clientHeight) {
+        const next = findScroller();
+        if (next !== scroller) {
+          scroller = next;
+          if (scroller && !oldScroll.has(scroller)) oldScroll.set(scroller, scroller.scrollTop);
+          startAtLatest = true;
+          stableSince = undefined;
+          lastHeight = undefined;
+        }
+      }
+      const reverse = scroller && getComputedStyle(scroller).flexDirection === 'column-reverse';
+      if (startAtLatest && scroller && scroller.scrollHeight > scroller.clientHeight) {
+        startAtLatest = false;
+        const height = scroller.scrollHeight;
+        scroller.scrollTo({ top: reverse ? 0 : height, behavior: 'instant' });
+        await sleep(320);
+        check();
+        // First scroll can load a newer turn below the previous bottom.
+        if (scroller.scrollHeight > height + 5) {
+          startAtLatest = true;
+          continue;
+        }
+      }
       const anchorTop = scroller?.scrollTop;
       const previousCount = seen.size;
       const groups = [...document.querySelectorAll('model-response')];
       const occurrences = new Map();
       const wrappers = new Set();
       for (const button of buttons()) {
-        const box = button.getBoundingClientRect();
-        const viewport = !scroller || scroller === document.scrollingElement
-          ? { top: 0, bottom: innerHeight }
-          : scroller.getBoundingClientRect();
+        if (!button.isConnected) continue;
         const response = button.closest('model-response');
         const wrapper = button.closest('generated-image,single-image');
         const image = wrapper?.querySelector('img');
-        const bounds = image?.getBoundingClientRect() || box;
         if (wrapper && wrappers.has(wrapper)) continue;
         if (wrapper && wrapper.querySelectorAll('img').length === 1) wrappers.add(wrapper);
         const identity = response.getAttribute('data-message-id') || response.id;
@@ -511,22 +521,28 @@
         const index = occurrences.get(basis) || 0;
         occurrences.set(basis, index + 1);
         const key = JSON.stringify([basis, index]);
-        if (seen.has(key) || bounds.bottom < viewport.top || bounds.top > viewport.bottom) continue;
+        if (seen.has(key)) continue;
+        for (let el = button.parentElement; el; el = el.parentElement) {
+          if (el.scrollHeight > el.clientHeight + 5 && !oldScroll.has(el)) oldScroll.set(el, el.scrollTop);
+        }
         await task.process(key, () => collect(button), CFG.gap);
         seen.add(key);
       }
       if (!scroller) break;
-      scroller.scrollTop = anchorTop;
+      if (seen.size !== previousCount && scroller.scrollTop !== anchorTop) {
+        scroller.scrollTo({ top: anchorTop, behavior: 'instant' });
+      }
       if (scroller.scrollHeight !== lastHeight || seen.size !== previousCount) stableSince = undefined;
       lastHeight = scroller.scrollHeight;
       const top = reverse ? -Math.max(0, scroller.scrollHeight - scroller.clientHeight) : 0;
       if (Math.abs(scroller.scrollTop - top) < 5) {
         stableSince ??= performance.now();
-        if (performance.now() - stableSince >= CFG.historyWait) break;
+        if (performance.now() - stableSince >= (seen.size ? CFG.historyWait : CFG.emptyWait)) break;
       } else {
         stableSince = undefined;
       }
-      scroller.scrollTop = Math.max(top, scroller.scrollTop - Math.max(100, scroller.clientHeight * 0.65));
+      const nextTop = Math.max(top, scroller.scrollTop - Math.max(100, scroller.clientHeight * 0.65));
+      if (nextTop !== scroller.scrollTop) scroller.scrollTo({ top: nextTop, behavior: 'instant' });
       await sleep(550);
       if (step === 1999) throw new Error('达到扫描上限，历史消息可能尚未扫描完');
     }
@@ -580,8 +596,8 @@
       route === location.origin + location.pathname
     ) {
       for (const [el, top] of oldScroll) {
-        if (el.isConnected) {
-          el.scrollTop = top;
+        if (el.isConnected && el.scrollTop !== top) {
+          el.scrollTo({ top, behavior: 'instant' });
         }
       }
     }

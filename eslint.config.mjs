@@ -55,7 +55,7 @@ export default [
   // The optional layout test drives a real browser but also uses Node APIs.
   script(['tests/sidebar-layout.browser.cjs'],
     { ...globals.node, ...globals.browser, chrome: 'readonly' }),
-  script(['tests/chatgpt-gallery.browser.cjs'], { ...globals.node, ...globals.browser }),
+  script(['tests/chatgpt-gallery.browser.cjs', 'tests/gemini-scroll.browser.cjs'], { ...globals.node, ...globals.browser }),
   {
     files: ['eslint.config.mjs'],
     languageOptions: { ecmaVersion: 2024, sourceType: 'module', globals: { ...globals.node } },

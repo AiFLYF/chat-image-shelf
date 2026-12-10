@@ -12,7 +12,6 @@ const english = {
   '1 次（快速）': '1 (quick)',
   '3 次（推荐）': '3 (recommended)',
   '5 次（弱网）': '5 (slow connection)',
-  '正在等待会话图片加载…': 'Waiting for conversation images to load…',
   '当前会话': 'Current conversation',
   '收集任务': 'Collection task',
   '正在载入…': 'Loading…',

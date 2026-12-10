@@ -35,4 +35,4 @@ jobs:
       - run: npm ci
       - run: npx playwright-core install --with-deps chromium
       - run: npm run layout
-      - run: node --test tests/chatgpt-gallery.browser.cjs
+      - run: node --test tests/chatgpt-gallery.browser.cjs tests/gemini-scroll.browser.cjs

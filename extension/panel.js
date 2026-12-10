@@ -215,10 +215,6 @@ async function scan(retryOnly, manual = false) {
           if (!pauseRequested) status(`正在获取原图 · 第 ${Number(msg.attempt) || 1}/${config.totalAttempts} 次尝试`);
           return;
         }
-        if (msg.type === 'waiting') {
-          if (!pauseRequested) status('正在等待会话图片加载…');
-          return;
-        }
         if (msg.type === 'image-start') {
           if (partial || !Number.isSafeInteger(msg.size) || msg.size < 1 ||
               msg.size > 64 * 1024 * 1024 || typeof msg.key !== 'string' || msg.key.length > 8192) {

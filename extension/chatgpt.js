@@ -5,7 +5,10 @@
   const task = await globalThis.imageArchiveTask();
   if (!task) return;
   const { check, sleep, waitFor, route } = task;
-  const CFG = { timeout: 45000, previewWait: 20000, gap: 140, scrollDelay: 320, historyWait: 6500, maxSteps: 2000 };
+  const CFG = {
+    timeout: 45000, previewWait: 20000, gap: 140, scrollDelay: 320,
+    historyWait: 3500, emptyWait: 8000, maxSteps: 2000
+  };
   const imageFormat = globalThis.imageFormat;
 
   // ==================== 页面选择器 ====================
@@ -61,6 +64,8 @@
   const SAVE_SELECTOR = 'a[download],[data-testid*="download" i],[data-testid*="save" i],button[aria-label],button[title],[role="button"][aria-label]';
   const MENU = '[role="menu"]';
   const ORIGINAL_LABEL = /^(?:(?:(?:save|download)\s+)?(?:original(?:\s+(?:image|picture|file|size))?|(?:full[- ]size)(?:\s+(?:image|picture))?)|(?:(?:保存|下载|下載)\s*)?(?:原图|原圖|原始(?:图像|圖片|圖片檔案|图片|尺寸)|完整尺寸图像))$/i;
+  const CURRENT_IMAGE_LABEL = /^(?:this (?:image|picture)|这张(?:图像|图片)|這張(?:圖像|圖片))$/i;
+  const SERIES_LABEL = /^(?:(?:本系列全部|下載此系列的|下载此系列的)\s*(\d+)\s*[张張](?:图像|图片|圖像|圖片)|(?:download )?all\s+(\d+)\s+(?:images|pictures)\s+in\s+(?:this|the) series)$/i;
 
   const source = img =>
     img?.currentSrc || img?.src || '';
@@ -152,11 +157,19 @@
     return best;
   }
 
-  function menuSave(menu) {
+  function menuSave(menu, series) {
     const items = [...menu.querySelectorAll('[role="menuitem"],a[download]')]
       .filter(el => !el.hasAttribute('aria-haspopup') && usable(el));
+    if (series) {
+      return items.find(el => labels(el).some(label => {
+        const match = label.replace(/\s+/g, ' ').match(SERIES_LABEL);
+        return match && Number(match[1] ?? match[2]) === series.count;
+      }));
+    }
     return items.find(el => labels(el).some(label => ORIGINAL_LABEL.test(label))) ||
-      items.find(el => saveScore(el) > 0);
+      items.find(el => labels(el).some(label =>
+        CURRENT_IMAGE_LABEL.test(label) || SAVE_LABEL.test(label.replace(/\s+/g, ' ')))) ||
+      items.find(el => !labels(el).length && saveScore(el) > 0);
   }
 
   async function openSaveMenu(button) {
@@ -181,7 +194,7 @@
     return [...root.querySelectorAll(BUTTON)].find(el =>
       (/(?:close|dismiss)/i.test(el.getAttribute('data-testid') || '') ||
         labels(el).some(text =>
-          /^(close|close (?:image|viewer|preview)|back|关闭|关闭图片|返回|關閉|返回圖片)$/i.test(text)
+          /^(close|close (?:image|viewer|preview)|back|关闭|关闭图片|关闭查看器|返回|關閉|關閉檢視器|返回圖片)$/i.test(text)
         )) &&
       usable(el)
     );
@@ -283,6 +296,18 @@
     const url = anchor.href;
     if (!/^(blob:|data:image\/)/i.test(url) && !officialAddress(url)) return false;
 
+    const series = job.series;
+    const match = series && anchor.download.match(/-(\d+)\.[a-z0-9]+$/i);
+    const index = match ? Number(match[1]) - 1 : -1;
+    if (series) {
+      if (index < 0 || index >= series.count) return true;
+      if (!series.needed.has(index)) {
+        job.seriesSettled.add(index);
+        return true;
+      }
+      if (job.seriesResults.has(index)) return true;
+    }
+
     const cached = job.blobs.get(url);
 
     if (
@@ -290,22 +315,31 @@
       !cached.type.startsWith('image/') &&
       cached.type !== 'application/octet-stream'
     ) {
-      return false;
+      if (series) job.seriesSettled.add(index);
+      return Boolean(series);
     }
 
-    if (job.links.has(url)) return true;
-    job.links.add(url);
+    const link = series ? `${index}:${url}` : url;
+    if (job.links.has(link)) return true;
+    job.links.add(link);
 
     (async () => {
       try {
         const blob = cached || await fetchBlob(url);
 
+        if (series && blob.size > 64 * 1024 * 1024) return;
         await imageFormat(blob);
 
-        if (active === job) job.result = { blob, kind: 'official-save' };
+        if (active === job) {
+          const result = { blob, kind: 'official-save' };
+          if (series) job.seriesResults.set(index, result);
+          else job.result = result;
+        }
 
       } catch (error) {
         if (active === job) job.error = error;
+      } finally {
+        if (series) job.seriesSettled.add(index);
       }
     })();
 
@@ -344,7 +378,7 @@
   async function wrappedFetch(...args) {
     const job = active;
     const response = await native.fetch.apply(this, args);
-    if (job && active === job && response.ok && officialAddress(response.url) &&
+    if (job && !job.series && active === job && response.ok && officialAddress(response.url) &&
         /^attachment(?:;|$)/i.test(response.headers.get('content-disposition') || '') &&
         /^image\//i.test(response.headers.get('content-type') || '')) {
       response.clone().blob().then(async blob => {
@@ -355,19 +389,26 @@
     return response;
   }
 
-  async function captureSave(button) {
+  async function captureSave(button, series) {
     check();
     if (!usable(button)) throw new Error('官方保存按钮不可用');
-    const job = active = { blobs: new Map(), links: new Set() };
+    const job = active = { blobs: new Map(), links: new Set(), series, seriesResults: new Map(), seriesSettled: new Set() };
     let menu;
     try {
       let control = button;
       if (button.getAttribute('aria-haspopup') === 'menu') {
         menu = await openSaveMenu(button);
-        control = menu && await waitFor(() => menuSave(menu), 1600);
+        control = menu && await waitFor(() => menuSave(menu, series), 1600);
+        if (!control && series) return job.seriesResults;
         if (!control) throw new Error('下载菜单中未找到原图保存选项');
+      } else if (series) {
+        return job.seriesResults;
       }
       if (!intercept(control)) control.click();
+      if (series) {
+        await waitFor(() => job.seriesSettled.size === series.count, CFG.timeout);
+        return job.seriesResults;
+      }
       const result = await waitFor(() => job.result || job.network, CFG.timeout);
       if (!result) throw job.error || new Error('官方保存按钮已点击，但没有捕获到原图响应');
       return result;
@@ -380,7 +421,7 @@
     }
   }
 
-  async function getOriginal(img) {
+  async function getOriginal(img, series) {
     check();
     if (!img?.isConnected) throw new Error('图片节点已失效');
 
@@ -389,7 +430,7 @@
     const gallery = img.closest(GALLERY) || imageCard(img);
     const direct = gallery && chooseSave(gallery.querySelectorAll(SAVE_SELECTOR));
     // A specific download link in a generated-image gallery is also an official save control.
-    if (direct && saveScore(direct) === 3 && !direct.contains(img)) return captureSave(direct);
+    if (!series && direct && saveScore(direct) === 3 && !direct.contains(img)) return captureSave(direct);
 
     const existingViewers = new Set([...document.querySelectorAll(DIALOG)].filter(visible));
     const existingControls = new Set(document.querySelectorAll(SAVE_SELECTOR));
@@ -408,7 +449,7 @@
         return match;
       }, 10000);
       if (!save) throw new Error('已打开图片，但当前查看器没有可识别的官方保存按钮');
-      return await captureSave(save);
+      return await captureSave(save, series);
     } finally {
       viewer ||= newViewer();
       if (viewer?.isConnected && visible(viewer)) {
@@ -425,39 +466,49 @@
   // ==================== 识别聊天滚动容器 ====================
 
   function findScroller() {
-    const explicit = document.querySelector(
-      '[data-app-action-timeline-scroll]'
-    );
+    const explicit = [...document.querySelectorAll('[data-app-action-timeline-scroll]')]
+      .find(el => el.clientHeight > 0 && el.scrollHeight > el.clientHeight);
+    if (explicit) return explicit;
 
-    if (
-      explicit &&
-      explicit.scrollHeight > explicit.clientHeight
-    ) return explicit;
+    const scrollable = el => el.clientHeight > 0 && el.scrollHeight > el.clientHeight + 5 &&
+      /auto|scroll/.test(getComputedStyle(el).overflowY);
+    const sample = [...document.querySelectorAll(TURN + ',' + ASSISTANT + ',' + GALLERY)].find(visible);
+    for (let node = sample?.parentElement; node; node = node.parentElement) {
+      if (scrollable(node)) return node;
+    }
 
-    const sample =
-      document.querySelector(PREVIEW) ||
-      document.querySelector(GALLERY) ||
-      document.querySelector(ASSISTANT) ||
-      document.querySelector('[data-testid^="conversation-turn-"]');
-
-    for (
-      let n = sample?.parentElement;
-      n;
-      n = n.parentElement
-    ) {
-      const s = getComputedStyle(n);
-
-      if (
-        /auto|scroll/.test(s.overflowY) &&
-        n.scrollHeight > n.clientHeight + 10
-      ) return n;
+    // The scroll area may already be mounted while the conversation turns are still loading.
+    for (const main of document.querySelectorAll('main,[role="main"]')) {
+      for (let node = main; node; node = node.parentElement) {
+        if (scrollable(node)) return node;
+      }
+      const minimumHeight = Math.max(80, Math.min(main.clientHeight, innerHeight) * 0.5);
+      const inner = [...main.querySelectorAll('div,section,article')].find(el =>
+        el.clientHeight >= minimumHeight && scrollable(el) && !el.closest(DIALOG));
+      if (inner) return inner;
     }
 
     return document.scrollingElement;
   }
 
   let scroller;
-  let oldTop;
+  const oldScroll = new Map();
+
+  function latestPosition(el, reverse = getComputedStyle(el).flexDirection === 'column-reverse') {
+    return reverse ? 0 : Math.max(0, el.scrollHeight - el.clientHeight);
+  }
+
+  function bindScroller() {
+    if (!scroller?.isConnected || scroller === document.scrollingElement || scroller.scrollHeight <= scroller.clientHeight) {
+      const next = findScroller();
+      if (next && !oldScroll.has(next)) {
+        const top = next.scrollTop;
+        oldScroll.set(next, { top, wasAtLatest: Math.abs(top - latestPosition(next)) < 5 });
+      }
+      scroller = next;
+    }
+    return scroller;
+  }
 
   // ==================== 图片节点去重 ====================
 
@@ -515,7 +566,7 @@
     const r = el.getBoundingClientRect();
 
     const s =
-      scroller === document.scrollingElement
+      !scroller || scroller === document.scrollingElement
         ? { top: 0, bottom: innerHeight }
         : scroller.getBoundingClientRect();
 
@@ -560,15 +611,17 @@
 
     const key = groupKey(gallery);
     const count = Math.max(1, thumbnails(gallery).length);
+    const needed = new Set(Array.from({ length: count }, (_, i) => i)
+      .filter(i => !seen.has(`${key}:${i}`) && task.needs(`${key}:${i}`)));
+    let batch;
 
-    for (let i = 0; i < count; i++) {
+    for (const i of needed) {
       check();
 
       const imageKey = `${key}:${i}`;
 
-      if (seen.has(imageKey)) continue;
-
       await task.process(imageKey, async () => {
+        if (batch?.has(i)) return batch.get(i);
         let img;
         const thumbs = thumbnails(gallery);
 
@@ -625,8 +678,18 @@
           throw new Error('图片未加载或无法确认选中图片');
         }
 
+        if (!batch && needed.size > 1) {
+          batch = new Map();
+          try {
+            batch = await getOriginal(img, { count, needed });
+          } catch {
+            check();
+          }
+          if (batch.has(i)) return batch.get(i);
+        }
         return getOriginal(img);
       }, CFG.gap);
+      batch?.delete(i);
       seen.add(imageKey);
     }
   }
@@ -675,11 +738,10 @@
   // ==================== 扫描当前页面 ====================
 
   function findCandidates() {
-    const root = document.querySelector('main') || document;
-    const galleries = [...root.querySelectorAll(GALLERY)]
-      .filter(el => !el.closest(USER) && visible(el));
-    const images = new Set(root.querySelectorAll(GENERATED));
-    for (const img of root.querySelectorAll('img')) {
+    const galleries = [...document.querySelectorAll(GALLERY)]
+      .filter(el => !el.closest(USER + ',' + DIALOG) && visible(el));
+    const images = new Set(document.querySelectorAll(GENERATED));
+    for (const img of document.images) {
       if (!images.has(img) && generatedImage(img)) images.add(img);
     }
     const standalone = [...images].filter(img =>
@@ -687,11 +749,67 @@
     return galleries.length || standalone.length ? { galleries, standalone } : null;
   }
 
-  async function scan(candidates = findCandidates()) {
+  async function scanHistory() {
+    let current;
+    let startAtLatest = true;
+    let foundCards = false;
+    let stableSince;
+    let lastHeight;
+
+    for (let step = 0; step < CFG.maxSteps; step++) {
+      check();
+      const next = bindScroller();
+      if (next !== current) {
+        current = next;
+        startAtLatest = true;
+        stableSince = undefined;
+        lastHeight = undefined;
+      }
+
+      const anchorTop = current?.scrollTop;
+      const previousCount = seen.size;
+      if (await scan()) foundCards = true;
+      check();
+      if (!current?.isConnected) {
+        await sleep(CFG.scrollDelay);
+        continue;
+      }
+      if (seen.size !== previousCount && current.scrollTop !== anchorTop) {
+        current.scrollTo({ top: anchorTop, behavior: 'instant' });
+      }
+
+      const range = Math.max(0, current.scrollHeight - current.clientHeight);
+      const reverse = getComputedStyle(current).flexDirection === 'column-reverse';
+      const oldest = reverse ? -range : 0;
+      if (startAtLatest && range > 0) {
+        startAtLatest = false;
+        stableSince = undefined;
+        current.scrollTo({ top: latestPosition(current, reverse), behavior: 'instant' });
+      } else if (Math.abs(current.scrollTop - oldest) >= 5) {
+        stableSince = undefined;
+        const distance = Math.max(100, Math.floor(current.clientHeight * 0.6));
+        current.scrollTo({ top: Math.max(oldest, current.scrollTop - distance), behavior: 'instant' });
+      } else {
+        const now = performance.now();
+        if (stableSince === undefined || current.scrollHeight !== lastHeight || seen.size !== previousCount) {
+          stableSince = now;
+        }
+        const wait = foundCards ? CFG.historyWait : CFG.emptyWait;
+        if (now - stableSince >= wait) return;
+      }
+      lastHeight = current.scrollHeight;
+      await sleep(CFG.scrollDelay);
+    }
+    throw new Error('达到最大扫描次数，可能存在未加载图片');
+  }
+
+  async function scan() {
     check();
-    if (!candidates) return;
+    const candidates = findCandidates();
+    if (!candidates) return false;
     for (const gallery of candidates.galleries) await processGallery(gallery);
     for (const img of candidates.standalone) await processLegacy(img);
+    return true;
   }
 
   function pickImage() {
@@ -731,12 +849,6 @@
   // ==================== 主程序 ====================
 
   try {
-    const initial = task.manual ? null : await task.waitForCandidates(findCandidates);
-    scroller = findScroller();
-    if (!scroller) throw new Error('未找到聊天滚动容器');
-    oldTop = scroller.scrollTop;
-    const reverse = getComputedStyle(scroller).flexDirection === 'column-reverse';
-
     // 安装下载拦截器
 
     URL.createObjectURL = wrappedCreate;
@@ -756,98 +868,14 @@
 
     check();
     if (task.manual) {
+      bindScroller();
       const image = await pickImage();
       if (image) await processLegacy(image);
       else if (!task.stopped()) task.error = '等待选图超时。请重新点击「点图收集」，再点会话里的生成图。';
       return;
     }
 
-    // Read mounted cards before moving a potentially virtualized conversation.
-    await scan(initial);
-    scroller.scrollTop = reverse
-      ? 0
-      : scroller.scrollHeight;
-
-    await sleep(CFG.scrollDelay);
-
-    let completed = false;
-
-    for (let step = 0; step < CFG.maxSteps; step++) {
-      check();
-
-      const anchorTop = scroller.scrollTop;
-      await scan();
-      scroller.scrollTop = anchorTop;
-
-      const range = Math.max(
-        0,
-        scroller.scrollHeight -
-          scroller.clientHeight
-      );
-
-      const top = reverse ? -range : 0;
-
-      const atTop =
-        Math.abs(scroller.scrollTop - top) < 5;
-
-      if (atTop) {
-
-        const height = scroller.scrollHeight;
-        const count = seen.size;
-        const end = Date.now() + CFG.historyWait;
-
-        let changed = false;
-
-        while (Date.now() < end) {
-          check();
-
-          const nextRange = Math.max(
-            0,
-            scroller.scrollHeight -
-              scroller.clientHeight
-          );
-
-          scroller.scrollTop =
-            reverse ? -nextRange : 0;
-
-          await sleep(500);
-
-          await scan();
-
-          if (
-            Math.abs(scroller.scrollHeight - height) > 5 ||
-            seen.size !== count
-          ) {
-            changed = true;
-            break;
-          }
-        }
-
-        if (!changed) {
-          completed = true;
-          break;
-        }
-
-        continue;
-      }
-
-      const distance = Math.max(
-        100,
-        Math.floor(scroller.clientHeight * 0.6)
-      );
-
-      scroller.scrollTop = Math.max(
-        top,
-        scroller.scrollTop - distance
-      );
-
-      await sleep(CFG.scrollDelay);
-
-    }
-
-    if (!completed) {
-      throw new Error('达到最大扫描次数，可能存在未加载图片');
-    }
+    await scanHistory();
 
   } catch (error) {
     task.error = error.message;
@@ -891,10 +919,12 @@
       }
     }
 
-    if (
-      scroller && route === location.origin + location.pathname
-    ) {
-      scroller.scrollTop = oldTop;
+    if (route === location.origin + location.pathname) {
+      for (const [el, position] of oldScroll) {
+        if (!el.isConnected) continue;
+        const top = position.wasAtLatest ? latestPosition(el) : position.top;
+        if (Math.abs(el.scrollTop - top) >= 1) el.scrollTo({ top, behavior: 'instant' });
+      }
     }
 
     task.finish(task.error, seen.size);
